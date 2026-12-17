@@ -6,7 +6,7 @@
 <title>FLUX — OUTPUT</title>
 <style>
 *{box-sizing:border-box}
-html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:black;color:#f5f5f7}
+html,body,#root,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:black;color:#f5f5f7}
 body{font:14px -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}
 canvas{display:block;object-fit:contain}
 main{position:fixed;inset:0;display:grid;place-items:center;background:#101012}
@@ -28,18 +28,7 @@ body.live canvas{cursor:pointer}
 </style>
 </head>
 <body>
-<canvas aria-label="FLUX 映像出力"></canvas>
-<main>
-<section>
-<div class="brand"><svg viewBox="0 0 36 30"><path d="M0 25 10 5h7L7 25zm10 0L20 5h7L17 25zm10 0L30 5h6L26 25z"/></svg>FLUX</div>
-<h1>OUTPUT</h1>
-<strong id="code"></strong>
-<div id="state" role="status">アタッチ待ち</div>
-<p>操作タブで <kbd>N</kbd> を押し、上のIDを選んでください。<br>同じブラウザの同じプロファイルで接続できます。</p>
-<button id="full">全画面で待機 <kbd>Enter</kbd></button>
-<small>全画面で待機中は黒い画面になります。Esc で戻れます。<br>接続後は映像をクリックしても全画面にできます。</small>
-</section>
-</main>
+<div id="root"></div>
 <!-- FLUX_SCRIPT -->
 </body>
 </html>

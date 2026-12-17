@@ -1,6 +1,5 @@
-import { $, canvas, context2d, type Context } from './dom';
-
-interface Caption {
+import { canvas, context2d, type Context } from './dom';
+export interface Caption {
   text: string;
   position: number;
   size: number;
@@ -10,37 +9,26 @@ interface Caption {
   custom: string;
   opacity: number;
 }
-interface EditorOptions {
-  output: Context;
-  clear: () => void;
-  invalidate: () => void;
-  draw: (withText: boolean) => void;
-}
-export function createCaptions({ output, clear, invalidate, draw }: EditorOptions) {
-  const screenEl = output.canvas;
-  const editor = $('#editor', HTMLDialogElement),
-    copy = $('#copy', HTMLTextAreaElement),
-    sample = $('#sample', HTMLCanvasElement),
-    still = canvas();
-  const sans = '"Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic",sans-serif';
-  const fonts: Record<string, [number, string]> = {
-    bold: [900, sans],
-    sans: [400, sans],
-    serif: [600, 'Georgia,"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'],
-    round: [600, '"Hiragino Maru Gothic ProN","Arial Rounded MT Bold","Yu Gothic",sans-serif'],
-    mono: [600, 'Menlo,Consolas,"MS Gothic",monospace'],
-    impact: [400, 'Impact,"Arial Black","Hiragino Sans",sans-serif'],
-  };
-  let caption: Caption = {
-    text: '',
-    position: 0.5,
-    size: 0.15,
-    ink: '#ffffff',
-    show: false,
-    font: 'bold',
-    custom: '',
-    opacity: 1,
-  };
+const sans = '"Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic",sans-serif';
+const fonts: Record<string, [number, string]> = {
+  bold: [900, sans],
+  sans: [400, sans],
+  serif: [600, 'Georgia,"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'],
+  round: [600, '"Hiragino Maru Gothic ProN","Arial Rounded MT Bold","Yu Gothic",sans-serif'],
+  mono: [600, 'Menlo,Consolas,"MS Gothic",monospace'],
+  impact: [400, 'Impact,"Arial Black","Hiragino Sans",sans-serif'],
+};
+export const initialCaption: Caption = {
+  text: '',
+  position: 0.5,
+  size: 0.15,
+  ink: '#ffffff',
+  show: false,
+  font: 'bold',
+  custom: '',
+  opacity: 1,
+};
+export function createCaptionRenderer() {
   const textSurface = canvas(),
     textCtx = context2d(textSurface);
   let textKey = '';
@@ -95,88 +83,5 @@ export function createCaptions({ output, clear, invalidate, draw }: EditorOption
       c.fillText(line, w / 2, y);
     });
   }
-  function readStyle(): Caption {
-    const text = copy.value.trim();
-    return {
-      text,
-      position: Number($('#position', HTMLSelectElement).value),
-      size: Number($('#size', HTMLSelectElement).value),
-      ink: $('#ink', HTMLInputElement).value,
-      show: !!text,
-      font: $('#font', HTMLSelectElement).value,
-      custom: $('#fontName', HTMLInputElement).value.trim(),
-      opacity: $('#opacity', HTMLInputElement).valueAsNumber / 100,
-    };
-  }
-  function showSample() {
-    $('#opacityValue').textContent = $('#opacity', HTMLInputElement).value + '%';
-    $('#fontName', HTMLInputElement).hidden = $('#font', HTMLSelectElement).value !== 'custom';
-    const c = context2d(sample);
-    c.drawImage(still, 0, 0);
-    letter(c, readStyle());
-    $('#applyText', HTMLButtonElement).textContent = copy.value.trim()
-      ? '表示する ↵'
-      : caption.text
-        ? '消去 ↵'
-        : '表示する ↵';
-    $('#applyText', HTMLButtonElement).disabled = !copy.value.trim() && !caption.text;
-  }
-  function editText() {
-    clear();
-    $('#font', HTMLSelectElement).value = caption.font;
-    $('#fontName', HTMLInputElement).value = caption.custom;
-    $('#opacity', HTMLInputElement).valueAsNumber = Math.round(caption.opacity * 100);
-    copy.value = caption.text;
-    $('#ink', HTMLInputElement).value = caption.ink;
-    $('#size', HTMLSelectElement).value = String(caption.size);
-    $('#position', HTMLSelectElement).value = String(caption.position);
-    $('#removeText', HTMLButtonElement).disabled = !caption.text;
-    const scale = Math.min(860 / screenEl.width, 480 / screenEl.height);
-    still.width = sample.width = Math.round(screenEl.width * scale);
-    still.height = sample.height = Math.round(screenEl.height * scale);
-    draw(false);
-    context2d(still).drawImage(screenEl, 0, 0, still.width, still.height);
-    letter(output, caption);
-    editor.showModal();
-    showSample();
-    copy.focus();
-    copy.select();
-  }
-  function updateText() {
-    $('#visibility', HTMLButtonElement).disabled = !caption.text;
-    $('#visibility', HTMLButtonElement).setAttribute('aria-pressed', String(caption.show));
-    $('#strike', SVGPathElement).style.display = caption.show ? 'none' : '';
-    invalidate();
-  }
-  function toggleText() {
-    if (!caption.text) {
-      editText();
-      return;
-    }
-    caption.show = !caption.show;
-    updateText();
-  }
-  function applyText() {
-    caption = readStyle();
-    updateText();
-    editor.close();
-  }
-  $('#edit').onclick = editText;
-  $('#visibility', HTMLButtonElement).onclick = toggleText;
-  $('#cancelText').onclick = $('#editor .cross').onclick = () => editor.close();
-  $('#applyText', HTMLButtonElement).onclick = applyText;
-  $('#removeText', HTMLButtonElement).onclick = () => {
-    copy.value = '';
-    applyText();
-  };
-  editor.addEventListener('input', showSample);
-  copy.addEventListener('keydown', (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (!e.repeat && !$('#applyText', HTMLButtonElement).disabled) applyText();
-    }
-  });
-
-  return { editor, editText, toggleText, render: () => letter(output, caption) };
+  return letter;
 }

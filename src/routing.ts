@@ -1,4 +1,3 @@
-import { $, child } from './dom';
 import {
   openLobby,
   controllerFeed,
@@ -13,7 +12,6 @@ interface Target {
   full: boolean;
   busy: boolean;
   last: number;
-  row?: HTMLDivElement;
 }
 interface Display extends Dimensions {
   id: string;
@@ -26,93 +24,27 @@ interface Display extends Dimensions {
   dirty: boolean;
   sentAt: number;
 }
+export interface RoutingState {
+  targets: ReadonlyMap<string, Target>;
+  display: Pick<Display, 'id' | 'ready' | 'full'> | null;
+}
 interface RouterOptions {
   screenEl: HTMLCanvasElement;
   frame: (time: number) => void;
   resize: () => void;
-  clear: () => void;
+  onState: (state: RoutingState) => void;
+  onReady: () => void;
   notice: (text: string) => void;
 }
-export function createRouter({ screenEl, frame, resize, clear, notice }: RouterOptions) {
-  // Discovery is independent of window.open. Each attachment has a fresh channel.
-  const lobby = openLobby();
-  const routing = $('#routing', HTMLDialogElement),
-    displayButton = $('#display'),
+export function createRouter({ screenEl, frame, resize, onState, onReady, notice }: RouterOptions) {
+  const lobby = openLobby(),
     targets = new Map<string, Target>();
   let display: Display | null = null;
-  function updateMode() {
-    const tag = $('#outputMode');
-    tag.hidden = !display?.ready;
-    if (!display?.ready) return;
-    tag.classList.toggle('expanded', !!display.full);
-    const mode = display.full ? '全画面' : '通常表示';
-    child(tag, 'span').textContent = mode;
-    tag.title =
-      '出力タブは' +
-      mode +
-      'です。' +
-      (display.full ? '出力先で Esc を押して解除' : '出力先で Enter を押して全画面表示');
-    tag.setAttribute('aria-label', tag.title);
-  }
-  function outputStatus() {
-    const active = !!display;
-    document.body.classList.toggle('separate', active);
-    displayButton.title = active ? '出力先を変更（N）' : '出力タブにアタッチ（N）';
-    displayButton.setAttribute('aria-label', displayButton.title);
-    child(displayButton, 'span').textContent = display
-      ? '出力 ' + display.id.slice(0, 4).toUpperCase()
-      : '出力先';
-    $('#endDisplay').hidden = !active;
-    updateMode();
-    refreshTargets();
-  }
-  function refreshTargets() {
-    const list = $('#targets');
-    for (const row of list.querySelectorAll<HTMLElement>('.targetRow'))
-      if (!targets.has(row.dataset.id ?? '')) row.remove();
-    for (const [id, t] of targets) {
-      let row = t.row;
-      if (!row) {
-        row = t.row = document.createElement('div');
-        row.className = 'targetRow';
-        row.dataset.id = id;
-        row.innerHTML = '<div><strong></strong><small></small></div><button></button>';
-        child(row, 'strong').textContent = 'OUTPUT ' + id.slice(0, 4).toUpperCase();
-        child(row, 'button').onclick = () => {
-          if (display?.id === id) detachDisplay();
-          else attachDisplay(id);
-        };
-        list.append(row);
-      }
-      const linked = display?.id === id,
-        btn = child(row, 'button');
-      row.classList.toggle('linked', linked);
-      child(row, 'small').textContent =
-        t.width + ' × ' + t.height + (t.full ? '　全画面' : '　通常表示');
-      btn.textContent = linked
-        ? display?.ready
-          ? '切断'
-          : 'キャンセル'
-        : t.busy
-          ? '使用中'
-          : 'アタッチ';
-      btn.disabled = !linked && t.busy;
-    }
-    $('#emptyTargets').hidden = targets.size > 0;
-  }
-  function showRouting() {
-    if (routing.open) {
-      routing.close();
-      return;
-    }
-    clear();
-    refreshTargets();
-    lobby.postMessage({ type: 'find' });
-    routing.showModal();
-    (
-      routing.querySelector<HTMLButtonElement>('.targetRow button:not(:disabled)') ||
-      $('#newOutput')
-    ).focus();
+  function publishState() {
+    onState({
+      targets: new Map(targets),
+      display: display && { id: display.id, full: display.full, ready: display.ready },
+    });
   }
   function sendDisplay(message: ToOutput) {
     display?.bus.postMessage(message);
@@ -124,8 +56,8 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
     old.bus.close();
     display = null;
     const target = targets.get(old.id);
-    if (target) target.busy = false;
-    outputStatus();
+    if (target) targets.set(old.id, { ...target, busy: false });
+    publishState();
     resize();
     lobby.postMessage({ type: 'find' });
     if (reason) notice(reason);
@@ -156,13 +88,13 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
     }
     if (msg.full !== view.full) {
       view.full = msg.full;
-      updateMode();
+      publishState();
     }
     if (msg.type === 'ready') {
       view.ready = true;
-      outputStatus();
+      publishState();
       syncClock();
-      if (routing.open) routing.close();
+      onReady();
       notice(
         'OUTPUT ' +
           view.id.slice(0, 4).toUpperCase() +
@@ -207,7 +139,7 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
     };
     bus.onmessage = onOutputMessage;
     bus.onerror = () => detachDisplay('出力タブに再接続してください');
-    outputStatus();
+    publishState();
     lobby.postMessage({ type: 'attach', to: id, token });
   }
   lobby.onmessage = (data) => {
@@ -220,16 +152,24 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
       targets.delete(data.id);
       if (display?.id === data.id) detachDisplay('出力タブが閉じられました');
     } else if (data.type === 'output') {
+      const previous = targets.get(data.id);
       targets.set(data.id, {
-        ...targets.get(data.id),
         width: data.width,
         height: data.height,
         full: data.full,
         busy: data.busy,
         last: Date.now(),
       });
+      if (
+        previous &&
+        previous.width === data.width &&
+        previous.height === data.height &&
+        previous.busy === data.busy &&
+        previous.full === data.full
+      )
+        return;
     } else return;
-    refreshTargets();
+    publishState();
   };
   // Keep only one image in transit. A paused frame or a final key release
   // still needs to be delivered after the outstanding image is acknowledged.
@@ -249,8 +189,9 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
       image?.close();
     }
   }
-  setInterval(() => {
+  const timer = setInterval(() => {
     const now = Date.now();
+    const before = targets.size;
     for (const [id, t] of targets) if (now - t.last > 12000) targets.delete(id);
     if (display) {
       if (now - display.last > (display?.ready ? 14000 : 5000))
@@ -264,20 +205,27 @@ export function createRouter({ screenEl, frame, resize, clear, notice }: RouterO
         }
       }
     }
-    refreshTargets();
+    if (before !== targets.size) publishState();
   }, 1800);
-  displayButton.onclick = showRouting;
-  $('#dismissRoute').onclick = () => routing.close();
-  $('#endDisplay').onclick = () => detachDisplay();
-  document.addEventListener('visibilitychange', syncClock);
-  window.addEventListener('pagehide', () => detachDisplay());
-  window.addEventListener('pageshow', () => lobby.postMessage({ type: 'find' }));
-  lobby.postMessage({ type: 'find' });
-
+  const events = new AbortController();
+  const { signal } = events;
+  const find = () => lobby.postMessage({ type: 'find' });
+  document.addEventListener('visibilitychange', syncClock, { signal });
+  window.addEventListener('pagehide', () => detachDisplay(), { signal });
+  window.addEventListener('pageshow', find, { signal });
+  find();
   return {
-    routing,
-    showRouting,
+    find,
+    attachDisplay,
     detachDisplay,
+    dispose() {
+      clearInterval(timer);
+      events.abort();
+      sendDisplay({ type: 'bye' });
+      display?.bus.close();
+      display = null;
+      lobby.close();
+    },
     get display() {
       return display;
     },

@@ -1,4 +1,4 @@
-import { $, child, canvas, context2d, type Context } from './dom';
+import { canvas, context2d, type Context } from './dom';
 import { names, paint } from './scenes';
 interface Clip {
   name: string;
@@ -9,61 +9,74 @@ interface Clip {
 }
 interface Deck {
   id: 'A' | 'B';
-  button: HTMLButtonElement;
   scene: number;
   clips: (Clip | null)[];
   pending: (Clip | null)[];
   surface: HTMLCanvasElement;
   context: Context;
-  preview: Context;
+  preview: Context | null;
   lastTime: number;
   lastClip: Clip | null;
 }
-interface MixerOptions {
-  clear: () => void;
-  invalidate: () => void;
-  notice: (text: string) => void;
-}
-export function createMixer({ clear, invalidate, notice }: MixerOptions) {
+export type Mixer = ReturnType<typeof createMixer>;
+export function createMixer(notice: (text: string) => void) {
+  let dirty = true;
+  const listeners = new Set<() => void>();
+  let fader = { mix: 0, fading: false };
+  function emit() {
+    dirty = true;
+    listeners.forEach((fn) => fn());
+  }
   let paused = false;
-  const buttons: HTMLButtonElement[] = [];
+
   const decks = (['A', 'B'] as const).map((id, index): Deck => {
-    const button = $('#deck' + id, HTMLButtonElement),
-      surface = canvas();
+    const surface = canvas();
     return {
       id,
-      button,
       scene: index,
       clips: Array<Clip | null>(names.length).fill(null),
       pending: Array<Clip | null>(names.length).fill(null),
       surface,
       context: context2d(surface, false),
-      preview: context2d(child(button, 'canvas'), false),
+      preview: null,
       lastTime: -Infinity,
       lastClip: null,
     };
   });
-  let editing = decks[0],
-    pickerDeck = editing,
-    pickerSlot = 0;
-  const originals: string[] = [];
+  let editing = decks[0];
+  const originals = names.map((_, i) => {
+    const thumb = canvas();
+    thumb.width = 456;
+    thumb.height = 260;
+    paint(context2d(thumb), i, [2.7, 1.2, 3, 2, 1.6, 1][i]);
+    return thumb.toDataURL('image/jpeg', 0.92);
+  });
+  function snapshot() {
+    return {
+      editing: editing.id,
+      decks: decks.map((d) => ({
+        id: d.id,
+        scene: d.scene,
+        slots: names.map((name, i) => {
+          const clip = d.clips[i];
+          return {
+            name: clip?.name ?? name,
+            poster: clip?.poster ?? originals[i],
+            video: !!clip,
+            cover: clip?.cover,
+          };
+        }),
+      })),
+    };
+  }
+  let state = snapshot();
   let mix = 0,
     direction = 0;
   let fade: { from: number; to: number; progress: number } | null = null;
-  const fader = $('#mix', HTMLInputElement);
   function setMix(value: number) {
     mix = Math.min(100, Math.max(0, value));
-    const b = mix === 0 || mix === 100 ? mix : Math.min(99, Math.max(1, Math.round(mix))),
-      a = 100 - b;
-    fader.valueAsNumber = mix;
-    fader.setAttribute('aria-valuetext', 'A ' + a + '% / B ' + b + '%');
-    child(decks[0].button, 'output').textContent = a + '%';
-    child(decks[1].button, 'output').textContent = b + '%';
-    $('#cutA').classList.toggle('active', mix === 0);
-    $('#cutB').classList.toggle('active', mix === 100);
-    $('#center').classList.toggle('active', mix === 50);
-    $('#fade').classList.toggle('active', !!fade);
-    invalidate();
+    fader = { mix, fading: !!fade };
+    emit();
   }
   function cut(value: number) {
     fade = null;
@@ -100,34 +113,6 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
     cut(Math.round(mix) + sign * 5);
     direction = sign;
   }
-  fader.oninput = () => cut(fader.valueAsNumber);
-  fader.onpointerdown = () => cut(mix);
-  fader.onpointerup = () => fader.blur();
-  $('#cutA').onclick = () => cut(0);
-  $('#center').onclick = () => cut(50);
-  $('#cutB').onclick = () => cut(100);
-  $('#fade').onclick = crossfade;
-  for (const [selector, sign] of [
-    ['#less', -1],
-    ['#more', 1],
-  ] as const) {
-    const el = $(selector);
-    el.onpointerdown = (e) => {
-      if (e.button === 0) {
-        el.setPointerCapture(e.pointerId);
-        nudge(sign);
-      }
-    };
-    el.onpointerup =
-      el.onlostpointercapture =
-      el.onpointercancel =
-        () => {
-          direction = 0;
-        };
-    el.onclick = (e) => {
-      if (!e.detail) cut(mix + sign * 5);
-    };
-  }
   function fitVideo(c: Context, v: HTMLVideoElement, cover: boolean) {
     const w = c.canvas.width,
       h = c.canvas.height;
@@ -160,42 +145,18 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
       });
   }
   function refreshSlot(deck: Deck, i: number) {
-    const item = deck.clips[i],
-      name = item?.name || names[i];
-    if (deck === editing) {
-      const el = buttons[i];
-      child(el, 'img').src = item?.poster || originals[i];
-      child(el, 'strong').textContent = name;
-      el.classList.toggle('movie', !!item);
-      el.classList.toggle('current', i === deck.scene);
-      el.setAttribute('aria-pressed', String(i === deck.scene));
-      el.title = deck.id + ' · ' + (i + 1) + ' · ' + name + '　動画をドロップして変更';
-    }
-    if (i !== deck.scene) return;
-    deck.lastTime = -Infinity;
-    invalidate();
-    child(deck.button, 'strong').textContent = name;
-    if (deck !== editing) return;
-    $('#now').textContent =
-      'EDIT ' + deck.id + '  /  0' + (i + 1) + '  /  ' + (item ? name : name.toUpperCase());
-    $('.clipInfo').hidden = !item;
-    $('#clipName').textContent = '編集中 ' + deck.id + ' · ' + name;
-    $('#fit').textContent = item?.cover ? '全体表示' : '画面を埋める';
+    if (i === deck.scene) deck.lastTime = -Infinity;
+    state = snapshot();
+    emit();
   }
   function editDeck(deck: Deck) {
     editing = deck;
-    document.body.dataset.edit = deck.id;
-    $('#sceneHeading').textContent = 'DECK ' + deck.id + '  /  SCENES';
-    $('#upload').title = 'デッキ' + deck.id + 'の選択中のシーンに動画を読み込む（V）';
-    decks.forEach((d) => d.button.setAttribute('aria-pressed', String(d === deck)));
-    for (let i = 0; i < names.length; i++) refreshSlot(deck, i);
+    refreshSlot(deck, deck.scene);
   }
   function select(i: number) {
     const deck = editing;
     if (deck.scene !== i) deck.clips[deck.scene]?.video.pause();
-    const was = deck.scene;
     deck.scene = i;
-    if (was !== i) refreshSlot(deck, was);
     refreshSlot(deck, i);
     syncVideo(deck);
   }
@@ -276,75 +237,6 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
         : deck.id + ' に動画を読み込みます　·　無音ループ再生',
     );
   }
-  function pick() {
-    clear();
-    pickerDeck = editing;
-    pickerSlot = editing.scene;
-    $('#files', HTMLInputElement).click();
-  }
-  $('#upload').onclick = pick;
-  const filesInput = $('#files', HTMLInputElement);
-  filesInput.onchange = () => {
-    if (filesInput.files) importFiles(filesInput.files, pickerSlot, pickerDeck);
-    filesInput.value = '';
-  };
-  $('#fit').onclick = toggleFit;
-  $('#removeClip').onclick = removeClip;
-  function clearDrop() {
-    document.querySelectorAll('.target').forEach((el) => el.classList.remove('target'));
-  }
-  document.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer?.types.includes('Files') || !(e.target instanceof Element)) return;
-    e.preventDefault();
-    clearDrop();
-    if (document.querySelector('dialog[open]')) return;
-    const target = e.target.closest('.scene,.deck') || $('#stage');
-    target.classList.add('target');
-    e.dataTransfer.dropEffect = 'copy';
-  });
-  document.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget) clearDrop();
-  });
-  document.addEventListener('drop', (e) => {
-    e.preventDefault();
-    clearDrop();
-    if (document.querySelector('dialog[open]')) return;
-    if (!e.dataTransfer || !(e.target instanceof Element)) return;
-    const slot = e.target.closest<HTMLButtonElement>('.scene');
-    const n = slot ? buttons.indexOf(slot) : -1;
-    const target = e.target.closest<HTMLElement>('.deck');
-    const deck = target ? decks[Number(target.dataset.deck)] : editing;
-    if (target) editDeck(deck);
-    importFiles(e.dataTransfer.files, n < 0 ? deck.scene : n, deck);
-  });
-  names.forEach((s, i) => {
-    const el = document.createElement('button'),
-      thumb = canvas();
-    thumb.width = 456;
-    thumb.height = 260;
-    paint(context2d(thumb), i, [2.7, 1.2, 3, 2, 1.6, 1][i]);
-    el.className = 'scene';
-    el.title = i + 1 + ' · ' + s;
-    el.innerHTML =
-      '<img alt="" draggable="false" src="' +
-      thumb.toDataURL('image/jpeg', 0.92) +
-      '"><kbd>' +
-      (i + 1) +
-      '</kbd><strong>' +
-      s +
-      '</strong>';
-    originals.push(child(el, 'img').src);
-    el.title += '　動画をドロップして変更';
-    el.onclick = () => select(i);
-    buttons.push(el);
-    $('#scenes').append(el);
-  });
-  decks.forEach((deck) => {
-    deck.button.onclick = () => editDeck(deck);
-    refreshSlot(deck, deck.scene);
-  });
-  editDeck(decks[0]);
-  setMix(0);
   function renderDeck(
     deck: Deck,
     visible: boolean,
@@ -367,7 +259,7 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
     if (item) fitVideo(c, item.video, item.cover);
     else paint(c, scene, motion);
     deck.lastClip = item;
-    if (now - deck.lastTime >= 70) {
+    if (preview && now - deck.lastTime >= 70) {
       const p = preview.canvas,
         scale = Math.min(p.width / w, p.height / h),
         dw = w * scale,
@@ -379,6 +271,7 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
     }
   }
   function drawMix(ctx: Context, motion: number) {
+    dirty = false;
     const art = ctx.canvas;
     const w = art.width,
       h = art.height,
@@ -395,7 +288,32 @@ export function createMixer({ clear, invalidate, notice }: MixerOptions) {
   return {
     originals,
     select,
-    pick,
+    load(files: FileList, deckIndex: number, slot?: number) {
+      const deck = decks[deckIndex];
+      if (deck) importFiles(files, slot ?? deck.scene, deck);
+    },
+    subscribe(fn: () => void) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    snapshot: () => state,
+    fader: () => fader,
+    isDirty: () => dirty,
+    preview(index: number, el: HTMLCanvasElement | null) {
+      decks[index].preview = el ? context2d(el, false) : null;
+      decks[index].lastTime = -Infinity;
+      dirty = true;
+    },
+    dispose() {
+      for (const d of decks) {
+        d.clips.forEach(dispose);
+        d.pending.forEach(dispose);
+        d.clips.fill(null);
+        d.pending.fill(null);
+      }
+    },
     removeClip,
     toggleFit,
     nudge,

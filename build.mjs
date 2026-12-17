@@ -1,6 +1,14 @@
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 
+// Keep bundled dependencies' license text in each standalone file.
+const licenses = await Promise.all(
+  ['react', 'react-dom', 'scheduler'].map((name) =>
+    readFile('node_modules/' + name + '/LICENSE', 'utf8'),
+  ),
+);
+const notice = '/*! React, React DOM, Scheduler\n' + [...new Set(licenses)].join('\n') + '*/';
+
 // Inline classic scripts so both files also work directly from file://.
 const pages = [
   ['controller', 'flux-prototype.html'],
@@ -11,8 +19,11 @@ const results = await Promise.all(
     const [template, bundle] = await Promise.all([
       readFile('src/' + entry + '.html', 'utf8'),
       build({
-        entryPoints: ['src/' + entry + '.ts'],
+        entryPoints: ['src/' + entry + '.tsx'],
         bundle: true,
+        minify: true,
+        banner: { js: notice },
+        define: { 'process.env.NODE_ENV': '"production"' },
         write: false,
         format: 'iife',
         target: 'es2022',
