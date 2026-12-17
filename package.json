@@ -1,0 +1,16 @@
+{
+  "name": "flux-vj",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node build.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.60.0",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
+  }
+}

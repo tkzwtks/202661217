@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLUX — VJ Prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#101012;--button:#1c1c20;--edge:#323237;--muted:#96969f;--orange:#ff6939;--pad:clamp(16px,2.2vw,48px);--gap:clamp(9px,1vw,20px);--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:#f5f5f7;font:14px -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,'Hiragino Sans',sans-serif;margin:0;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;touch-action:manipulation;border-radius:8px;-webkit-tap-highlight-color:transparent}
+button:hover{background:#ffffff0c}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 5px;border:1px solid #444449;border-bottom-width:2px;background:#2a2a2e;color:#e4e4e9;font:600 12px var(--mono);border-radius:5px}
+header,.right,.tempo,.beats,.brand,.sectionName,.status,footer,#layouts{display:flex;align-items:center}
+header{height:clamp(62px,8.3vh,88px);padding:0 var(--pad);justify-content:space-between}
+.brand{font:italic 950 25px/1 'Helvetica Neue',Arial,sans-serif;letter-spacing:-1.5px;gap:10px}
+.brand svg{color:var(--orange);width:34px;height:30px;stroke:none;fill:currentColor}
+.right{gap:14px}.tempo{gap:7px}.right button{height:35px;padding:0 11px;font-size:13px;font-weight:500}
+#tap{border:1px solid #37373b;background:#1d1d21}
+#tap:hover,.effect:hover{background:#29292f}
+header kbd{font-size:11px;min-width:19px;height:19px;border-bottom-width:1px;padding:0 4px;color:#bfbfc6}
+#help{padding:0 4px;color:#c9c9d0}#help svg{width:23px;height:23px}
+.rule{height:22px;width:1px;background:var(--edge);margin:0 3px}
+.beats{gap:4px;margin-right:6px}
+.beats i{width:6px;height:16px;display:block;background:#3e3e44;border-radius:1.5px}
+.beats .on{background:var(--orange);box-shadow:0 0 8px #ff693933}
+#bpm{font:600 18px var(--mono);width:3ch;text-align:right}
+.unit,.sectionName,.live,.status,.hint{font:600 11px var(--mono);letter-spacing:1.4px;color:#bdbdc6}
+.unit{color:var(--muted);letter-spacing:.6px}
+main{height:calc(100dvh - clamp(62px,8.3vh,88px) - 56px);min-height:485px;display:grid;grid-template-rows:minmax(190px,1fr) auto;gap:clamp(14px,2.2vh,26px);padding:0 var(--pad)}
+#stage{position:relative;overflow:hidden;background:#020204;border-radius:12px;isolation:isolate}
+#stage:after{content:"";position:absolute;inset:0;border:1px solid #ffffff1c;border-radius:inherit;pointer-events:none}
+#screen{display:block;width:100%;height:100%}
+.live,#pause{position:absolute;top:16px;border-radius:6px;height:29px;background:#0a090dcc;border:1px solid #ffffff24;display:flex;align-items:center;color:#efeff3;gap:8px}
+.live{left:16px;padding:0 10px;font-size:11px;letter-spacing:1.1px}
+.live:before{content:"";display:block;width:7px;height:7px;background:var(--orange);border-radius:50%;box-shadow:0 0 7px #ff582855}
+#pause{right:16px;width:32px}#pause:hover{background:#313134}#pause svg{width:15px;fill:currentColor;stroke:none}
+.paused .live:before{background:#bdbdc5}
+#controls{display:grid;gap:clamp(13px,2.1vh,24px)}
+.sectionName{justify-content:flex-start;gap:9px;height:15px;margin:0 0 10px;font-size:12px;font-family:inherit;font-weight:650}
+.sectionName svg{width:16px;height:16px;color:#c4c4cc}
+.hint{letter-spacing:.3px;font:400 11px -apple-system,BlinkMacSystemFont,sans-serif;color:#96969f;margin-left:3px}
+#scenes,#effects{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap)}
+.scene{position:relative;height:clamp(82px,min(8.4vw,13vh),180px);isolation:isolate;background:#070709;overflow:hidden;border-radius:9px}
+.scene img,.scene:before,.scene:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
+.scene img{object-fit:cover}
+.scene:before{content:"";background:linear-gradient(170deg,#0005,transparent 39%),linear-gradient(0deg,#030206e6,transparent 50%);z-index:0}
+.scene:after{content:"";box-shadow:inset 0 0 0 1px #ffffff29;z-index:1}
+.scene:hover:after{box-shadow:inset 0 0 0 1px #ffffff8a}
+.scene.current:after{box-shadow:inset 0 0 0 2px var(--orange)}
+.scene strong,.scene kbd{position:absolute;left:12px}
+.scene strong{bottom:10px;font-size:14px;font-weight:550;letter-spacing:.1px;text-shadow:0 1px 4px black}
+.scene kbd{top:11px;background:#111117c9;border:1px solid #ffffff40}
+.current kbd,.active kbd{color:#100c0a;background:var(--orange);border-color:var(--orange)}
+.scene.current:before{background:linear-gradient(0deg,#110906eb,transparent 45%)}
+.effect{height:clamp(49px,6.8vh,86px);background:var(--button);border:1px solid var(--edge);gap:clamp(7px,1vw,16px);font-size:14px;font-weight:500;touch-action:none}
+.effect svg{color:#c6c6cf;width:21px;height:21px}.effect:last-child{grid-column:span 2}
+.effect.active,#tap.active{background:#ff693923;border-color:var(--orange);color:var(--orange)}
+.effect.active svg{color:inherit}
+footer{height:56px;justify-content:space-between;padding:0 var(--pad)}
+.status{font-size:11px;letter-spacing:.2px;color:#92929e;gap:10px;font-weight:400}
+.status i{width:3px;height:3px;border-radius:50%;background:#64646e}
+#layouts{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);border:1px solid #39393f;border-radius:24px;padding:2px;background:#202024;box-shadow:0 4px 16px #0003;color:#cccdd5;font:500 12px var(--mono);z-index:4}
+#layouts button{height:28px;width:34px;border-radius:18px}#layouts svg{width:15px}
+#layout{min-width:96px;text-align:center}
+body[data-view=B] main{grid-template-columns:minmax(0,1fr) clamp(330px,29vw,500px);grid-template-rows:1fr}
+body[data-view=B] #controls{grid-template-rows:1fr auto;min-height:0}
+body[data-view=B] section{display:flex;flex-direction:column}
+body[data-view=B] #scenes,body[data-view=B] #effects{grid-template-columns:repeat(2,1fr);gap:10px;flex:1}
+body[data-view=B] .scene{height:auto}
+body[data-view=B] .effect{height:clamp(40px,6vh,65px)}
+body[data-view=C] #stage{position:fixed;inset:0;border-radius:0;z-index:0}
+body[data-view=C] header,body[data-view=C] footer,body[data-view=C] #controls{position:relative;z-index:1}
+body[data-view=C] header{background:linear-gradient(#08080bd9,transparent)}
+body[data-view=C] #controls{align-self:end;display:flex;justify-self:center;background:#0e0e11de;padding:10px;border-radius:14px;backdrop-filter:blur(12px);border:1px solid var(--edge)}
+body[data-view=C] main{grid-template-rows:1fr}
+body[data-view=C] .sectionName,body[data-view=C] .scene img,body[data-view=C] .scene strong,body[data-view=C] .effect span,body[data-view=C] .live,body[data-view=C] #pause{display:none}
+body[data-view=C] #scenes,body[data-view=C] #effects{display:flex;gap:6px}
+body[data-view=C] .scene,body[data-view=C] .effect{height:42px;padding:0 10px}
+body[data-view=C] .scene kbd{position:static;border:0;background:none;color:white}
+body[data-view=C] .scene.current{background:var(--orange)}
+body[data-view=C] footer{background:linear-gradient(transparent,#000b)}
+dialog{background:#19191e;color:#f5f5f7;border:1px solid #3a3a40;border-radius:16px;padding:24px 26px;width:min(470px,92vw);box-shadow:0 20px 80px #0009}
+dialog::backdrop{background:#000a;backdrop-filter:blur(6px)}
+h2{font-size:18px;margin:0 0 16px;display:flex;align-items:center;justify-content:space-between}
+#close{width:30px;height:30px}
+dl{margin:0}dl div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--edge);font-size:13px}dd{margin:0;white-space:nowrap}
+dialog p{color:#adadb7;line-height:1.8;margin:12px 0 0;font-size:12px}
+@media(max-height:660px) and (min-width:801px){header{height:50px}main{height:calc(100dvh - 98px);min-height:413px;gap:10px}#controls{gap:10px}.sectionName{margin-bottom:6px}.effect{height:42px}.scene{height:77px}footer{height:48px}#layouts{bottom:6px}}
+@media(max-width:920px){:root{--pad:14px;--gap:8px}.effect{font-size:12px;gap:6px}.effect svg{width:16px}.right{gap:10px}.scene strong,.scene kbd{left:9px}}
+@media(max-width:800px){
+body[data-view=B] main{grid-template-columns:1fr;grid-template-rows:1fr auto}
+body[data-view=B] #scenes,#scenes{grid-template-columns:repeat(3,1fr)}
+body[data-view=B] #effects,#effects{grid-template-columns:repeat(4,1fr)}
+body[data-view=B] .scene,.scene{height:clamp(66px,10vh,108px)}
+body[data-view=B] .effect,.effect{height:42px}
+.effect:last-child{grid-column:span 4}
+body[data-view=B] #controls{display:flex;flex-direction:column-reverse}
+main{min-height:530px;gap:14px}.right{gap:6px}.brand{font-size:21px;gap:6px}.brand svg{width:26px}
+.right button{padding:0 8px}.rule,.right kbd,.status:last-child{display:none}
+#controls{gap:14px}.scene strong{font-size:12px;bottom:7px}.scene kbd{top:7px}
+body[data-view=C] #controls{flex-direction:column;align-items:center;gap:8px}
+}
+@media(max-width:580px){.effect svg,footer .status,.beats{display:none}.effect{font-size:11px;gap:5px;flex-direction:column;height:54px}body[data-view=B] .effect{height:54px}.effect:last-child{flex-direction:row;height:40px}kbd{height:20px;min-width:20px;font-size:11px}.tempo{gap:4px}#bpm{font-size:15px}.unit{font-size:10px}#layouts{bottom:8px}.scene strong{font-weight:600}body[data-view=C] .effect{height:42px;flex-direction:row}.live,#pause{top:10px}.live{left:10px}#pause{right:10px}}
+header{gap:16px}
+#tools{display:flex;align-items:center;gap:8px;margin-right:auto}
+#tools button,.clipInfo button,#editor button:not(.cross),#editor select{background:#202024;border:1px solid #38383e;color:#ececf1}
+#tools button{height:35px;font-size:13px;padding:0 11px}
+#tools button:hover,.clipInfo button:hover,#editor button:hover{background:#303036}
+#tools svg{width:17px;height:17px}
+#tools #visibility{padding:0 9px}
+#tools #visibility[aria-pressed=true]{color:var(--orange);border-color:#9a4b2d;background:#34231e}
+#visibility:disabled{opacity:.55;cursor:default}
+#tools .rule{margin:0 10px 0 5px}
+.scene strong{max-width:calc(100% - 24px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.scene.movie:not(.target):after{background:url("data:image/svg+xml,%3Csvg width='22' height='22' viewBox='0 0 22 22' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='22' height='22' rx='5' fill='%23000000' fill-opacity='0.68'/%3E%3Cpath fill='white' d='M8 6L16 11L8 16Z'/%3E%3C/svg%3E") top 11px right 11px no-repeat}
+body[data-view=C] .scene.movie:after{background:none;box-shadow:inset 0 -3px #ffa980}
+.scene.target:after,#stage.target:after{box-shadow:inset 0 0 0 3px #ff7c46;background:#fa6e3136}
+#now{max-width:30vw;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[hidden]{display:none!important}
+.clipInfo,#notice{position:absolute;bottom:14px;background:#111116ed;border:1px solid #ffffff30;box-shadow:0 2px 15px #0003;display:flex;align-items:center;gap:9px;border-radius:8px;font-size:12px}
+.clipInfo{left:14px;padding:5px 5px 5px 11px;max-width:calc(100% - 28px)}
+#clipName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:28vw}
+.clipInfo span{color:#c9c9d1;font-size:11px;white-space:nowrap}
+.clipInfo button{height:26px;padding:0 8px;white-space:nowrap;border-radius:5px}
+.clipInfo svg{width:14px;height:14px}
+#notice{left:50%;top:12px;bottom:auto;transform:translateX(-50%);padding:9px 14px;width:max-content;max-width:76%;pointer-events:none;overflow-wrap:anywhere}
+body[data-view=C] .clipInfo{bottom:146px}
+body[data-view=C] #notice{top:85px}
+#editor{width:min(492px,94vw)}
+#editor h2{margin-bottom:14px}
+#editor .cross{height:28px;width:28px}
+#sample{display:block;width:100%;height:auto;max-height:24vh;object-fit:contain;background:black;border-radius:8px}
+#copy{width:100%;padding:10px 12px;margin:14px 0 0;background:#101014;border:1px solid #404047;border-radius:7px;color:white;font-family:inherit;font-size:16px;line-height:1.5;resize:vertical;user-select:text;-webkit-user-select:text}
+#copy:focus{outline:1px solid var(--orange);border-color:var(--orange)}
+#editor .fine{margin:4px 0 15px;font-size:11px;color:#aaaab5}
+.choices,.dialogActions{display:flex;gap:12px;align-items:center}
+.choices label{display:grid;gap:7px;font-size:12px;color:#c5c5cb;flex:1}
+.choices select,.choices input{padding:0 8px;font:inherit;height:34px;border-radius:6px;width:100%;min-width:0}
+.choices input{padding:2px 4px;background:#242429;border:1px solid #414148;cursor:pointer}
+.dialogActions{margin-top:21px;justify-content:flex-end}
+#editor .dialogActions button{height:37px;padding:0 15px;font-size:13px}
+#editor #applyText{background:var(--orange);border:0;color:#150c09;font-weight:650}
+#editor #removeText{border:none;background:none;color:#d4d4dc;margin-right:auto;padding:0 4px}
+#editor #removeText:disabled{opacity:.35;cursor:default}
+@media(max-width:990px){#tools .rule,#tools kbd{display:none}header{gap:10px}#tools button{padding:0 8px}#tools{gap:6px}.right{gap:8px}}
+@media(max-width:800px){#tools span{display:none}.clipInfo span{display:none}body[data-view=C] .clipInfo{bottom:190px}}
+@media(max-width:580px){#now,.brand svg{display:none}#tools button,#tools #visibility,.right button{padding:0 5px;height:31px}header,#tools,.right{gap:5px}#tools svg{width:16px}#help{padding:0}#tap{font-size:12px}.brand{font-size:18px}#editor{padding:16px}.dialogActions,.choices{gap:7px}#editor .dialogActions button{padding:0 10px}.scene.movie:not(.target):after{background-position:top 6px right 6px;background-size:18px}#notice{top:48px;max-width:92%}}
+@media(max-width:385px){.unit,#help{display:none}}
+#tools #layersButton.enabled{color:var(--orange);border-color:#9a4b2d;background:#34231e}
+#layerCount{background:var(--orange);color:#1e120d;font:700 11px/17px var(--mono);border-radius:9px;min-width:17px}
+#layers{position:fixed;inset:calc(clamp(62px,8.3vh,88px) - 4px) auto auto var(--pad);margin:0;padding:16px;width:min(365px,calc(100vw - 28px));max-height:calc(100dvh - 100px);overflow:auto;border:1px solid #414149;background:#18181bf7;border-radius:13px;box-shadow:0 12px 40px #000a;color:#f3f3f6}
+#layers h2{margin:0;font-size:15px}
+#layers p{margin:5px 0 12px;font-size:12px;color:#aeafb8}
+#closeLayers{width:26px;height:26px}
+.layerRow{display:grid;align-items:center;grid-template-columns:49% 1fr 35px;gap:9px;padding:5px 0;border-top:1px solid #323238}
+.layerRow button{height:42px;justify-content:flex-start;font-size:13px;gap:8px;font-weight:550;color:#dddde6}
+.layerRow img{width:56px;height:36px;border-radius:6px;object-fit:cover;opacity:.6}
+.layerRow button[aria-pressed=true]{color:var(--orange)}
+.layerRow button[aria-pressed=true] img{outline:2px solid var(--orange);outline-offset:-1px;opacity:1}
+.layerRow output,.value{font:12px var(--mono);color:#aaaab4;text-align:right}
+.layerRow.on output,.value{color:var(--orange)}
+.layerRow input,.choices input[type=range]{padding:0;accent-color:var(--orange);cursor:pointer;width:100%;min-width:0;margin:0}
+#resetLayers{margin-top:10px;width:100%;height:36px;font-size:12px;background:#27272e;border:1px solid #39393f}
+#resetLayers kbd{min-width:18px;height:19px}
+.typeOptions{margin-top:14px}
+.choices label{min-width:0}
+#editor .value{float:right}
+#editor #fontName{color:white;font-size:14px;padding:8px;margin-top:10px;box-sizing:border-box;width:100%;border-radius:6px;background:#101014;border:1px solid #414148;user-select:text;-webkit-user-select:text}
+#editor #applyText:disabled{opacity:.5}
+@media(max-width:1130px){#tools kbd,#tools .rule{display:none}#tools{gap:5px}}
+@media(max-width:900px){#tools span{display:none}}
+@media(max-width:625px){#tools button,#tools #visibility{padding:0 6px}#tools #layersButton{position:relative}#layerCount{position:absolute;top:-6px;right:-7px;font-size:10px;line-height:15px;min-width:15px}.beats{display:none}}
+@media(max-width:430px){#help,.unit{display:none}}
+@media(max-width:360px){.brand{font-size:15px}#tools button,#tools #visibility,.right button{padding:0 4px}}
+:root{--blue:#56d6ed;--edit:var(--orange)}
+body[data-edit="B"]{--edit:var(--blue)}
+main{grid-template-rows:minmax(160px,1fr) auto auto;gap:clamp(11px,1.75vh,21px);min-height:540px}
+#mixer{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.26fr) minmax(0,1fr);gap:clamp(12px,2.2vw,48px);align-items:center;color:#ececf0;min-width:0}
+.deck{--tone:var(--orange);display:flex;justify-content:flex-start;gap:clamp(9px,1vw,17px);border:1px solid #36363b;background:#19191d;padding:6px 14px 6px 6px;min-width:0;height:clamp(72px,9.4vh,112px);border-radius:10px;text-align:left}
+#deckB{--tone:var(--blue)}
+.deck[aria-pressed=true],.deck.target{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 8%,#161619)}
+.deck:hover{background:#26262a}
+.deck.target{box-shadow:inset 0 0 0 2px var(--tone)}
+.deck canvas{height:100%;width:36%;object-fit:cover;min-width:0;border-radius:5px;background:#050506;pointer-events:none}
+.deckLabel{display:grid;gap:6px;min-width:0;flex:1}
+.deckLabel>span{display:flex;align-items:center;gap:7px;white-space:nowrap;font:650 12px var(--mono);letter-spacing:.7px;color:var(--tone)}
+.deckLabel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:550}
+#cutB.active kbd{background:var(--blue);border-color:var(--blue)}
+#center.active kbd{background:#e8e8eb;border-color:#e8e8eb}
+.deck output{font:600 clamp(13px,1.35vw,24px) var(--mono);color:var(--tone)}
+.deck kbd,.cuts kbd{height:20px;min-width:20px;border-width:1px;padding:0 4px;font-size:11px}
+.deck[aria-pressed=true] kbd{color:#080809;background:var(--tone);border-color:var(--tone)}
+.mixTools{display:grid;gap:6px;min-width:0}
+.cuts,.track{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cuts button{background:#1e1e22;border:1px solid #37373d;height:31px;border-radius:6px;font:550 12px var(--mono);gap:7px;flex:1;white-space:nowrap}
+.cuts button:hover{background:#303036}
+.cuts #center,.cuts #fade{flex:1.45}
+#fade{font-family:inherit}
+#fade.active,#center.active{border-color:#ceced6;background:#38383d}
+#cutA.active{border-color:var(--orange);color:var(--orange)}
+#cutB.active{border-color:var(--blue);color:var(--blue)}
+.track button{width:28px;height:28px;flex:none;font-size:22px;line-height:1;color:var(--orange)}
+.track #more{color:var(--blue)}
+#mix{appearance:none;width:100%;min-width:0;margin:0;cursor:ew-resize;height:26px;background:linear-gradient(#8b8b98,#8b8b98) center/1px 15px no-repeat,linear-gradient(to right,var(--orange),#8b8b98,var(--blue)) center/100% 4px no-repeat;touch-action:none}
+#mix::-webkit-slider-thumb{appearance:none;width:12px;height:23px;border-radius:3px;background:#f3f3f5;box-shadow:0 0 0 2px #101012,0 1px 6px #000a}
+#mix::-moz-range-thumb{width:11px;height:22px;border-radius:3px;background:#f3f3f5;border:2px solid #101012}
+#sceneHeading{color:var(--edit)}
+.scene.current:after{box-shadow:inset 0 0 0 2px var(--edit)}
+.current kbd,body[data-view=C] .scene.current{background:var(--edit);border-color:var(--edit)}
+body[data-view=B] main{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,500px)}
+body[data-view=B] #controls{grid-row:1/3;grid-column:2}
+body[data-view=B] #mixer{grid-template-columns:1fr 1fr;gap:10px}
+body[data-view=B] .mixTools{grid-column:1/-1;grid-row:2}
+body[data-view=B] .deck{height:75px}
+body[data-view=C] #mixer{grid-row:1;align-self:end;z-index:1;position:relative;width:min(1050px,100%);justify-self:center;gap:12px;padding:9px;background:#111116df;border-radius:12px;border:1px solid #ffffff22}
+body[data-view=C] main{grid-template-rows:1fr auto}
+body[data-view=C] .deck{height:72px}
+body[data-view=C] .clipInfo{bottom:auto;top:90px}
+@media(max-width:1090px){
+.deck{gap:8px;padding-right:8px}.deck canvas{width:30%}.deckLabel>span{font-size:11px}.deckLabel strong{font-size:12px}
+#mixer{gap:10px;grid-template-columns:minmax(0,1fr) minmax(302px,1.22fr) minmax(0,1fr)}
+}
+@media(max-width:930px){.deck output{font-size:12px}.deckLabel>span{gap:5px;letter-spacing:0}.deck canvas{width:27%}.deck{gap:6px}.deck kbd{min-width:16px;height:17px}}
+@media(max-width:800px){
+main,body[data-view=B] main{grid-template-columns:1fr;grid-template-rows:minmax(130px,1fr) auto auto;gap:11px;min-height:625px}
+body[data-view=B] #controls{grid-row:auto;grid-column:1}
+#mixer,body[data-view=C] #mixer,body[data-view=B] #mixer{grid-template-columns:1fr 1fr;gap:7px}
+.mixTools{grid-column:1/-1;grid-row:2;gap:2px}
+.deck,body[data-view=B] .deck,body[data-view=C] .deck{height:60px}
+.deck canvas{width:33%}.deckLabel{gap:3px}
+#controls{gap:11px}.sectionName{margin-bottom:7px}
+body[data-view=B] .scene,.scene{height:clamp(55px,8.6vh,98px)}
+.cuts button{height:27px;font-size:11px;gap:4px}
+.cuts kbd{height:17px;min-width:16px}
+}
+@media(max-width:500px){
+.deck,body[data-view=B] .deck,body[data-view=C] .deck{height:55px;padding:4px 6px 4px 4px;gap:5px}
+.deck canvas{width:29%}.deckLabel>span{font-size:10px;gap:3px}.deckLabel strong{font-size:11px}.deck output{font-size:11px}
+}
+@media(max-width:375px){.deck canvas{width:22%}.deckLabel>span{font-size:9px}.deckLabel kbd{display:none}}
+@media(max-height:690px) and (min-width:801px){
+main{min-height:462px;gap:9px}.deck{height:64px}.mixTools{gap:2px}#controls{gap:10px}.sectionName{margin-bottom:6px}.effect{height:42px}.scene{height:72px}
+}
+#displayTools{display:flex;align-items:center}
+#display{background:#232327;border:1px solid #414148;white-space:nowrap}
+#display:hover{background:#35353b}
+.separate #display{background:#132a2c;border-color:#2b6973;color:#70e4ed;border-radius:8px 0 0 8px}
+#endDisplay{border:1px solid #2b6973;border-left:none;padding:0 6px;color:#70e4ed;border-radius:0 8px 8px 0}
+#endDisplay svg{width:16px}
+.separate #screen{object-fit:contain;background:#030304}
+.separate #stage{background:#030304}
+@media(max-width:1280px){#tools kbd,#tools .rule{display:none}#tools{gap:5px}header,.right{gap:9px}}
+@media(max-width:1050px){#help kbd,#display kbd{display:none}.right{gap:6px}#tools button{padding:0 8px}}
+@media(max-width:960px){#tools span{display:none}}
+@media(max-width:735px){#display span{display:none}#display{padding:0 7px}.beats{display:none}}
+@media(max-width:580px){#help,.unit{display:none}#display,#endDisplay{padding:0 4px}#display svg{width:16px}#endDisplay svg{width:12px}}
+@media(max-width:405px){.brand{display:none}.right,#tools,header{gap:4px}}
+#outputMode{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#bcbcC6}
+#outputMode.expanded{color:#75e2e9}
+#outputMode svg{height:15px;width:15px}
+@media(max-width:1100px){#outputMode span{display:none}}
+@media(max-width:580px){#outputMode{display:none}}
+#routing{width:min(470px,94vw)}
+#routing h2{margin-bottom:8px}
+#routing #dismissRoute{width:28px;height:28px}
+#routing p{font-size:13px}
+#routing p:last-child{font-size:12px}
+#routing p b{font-family:var(--mono);font-weight:500;color:#d9d9df}
+#targets{margin:16px 0 0;display:grid;gap:8px;max-height:42vh;overflow:auto}
+#emptyTargets{padding:24px 10px;font-size:13px;color:#babac2;text-align:center;border:1px dashed #42424b;border-radius:8px}
+#newOutput,.targetRow{display:flex;align-items:center;padding:14px;gap:10px;border:1px solid #404046;border-radius:9px;background:#212126}
+#newOutput{margin-top:12px;justify-content:center;font-size:13px;color:white;text-decoration:none}
+#newOutput:hover{background:#303036}
+#newOutput svg{width:15px;height:15px}
+.targetRow strong{font:600 16px var(--mono);letter-spacing:.4px}
+.targetRow small{display:block;margin-top:4px;font:12px var(--mono);color:#aeaeb7}
+.targetRow button{background:var(--orange);padding:9px 12px;font-size:13px;font-weight:600;color:#141418;margin-left:auto;white-space:nowrap}
+.targetRow button:disabled{background:#35353a;color:#aaaab2;cursor:default}
+.targetRow.linked{border-color:#377984;color:#7be0ee;background:#162b31}
+.targetRow.linked button{color:#dceef1;background:#22454f}
+.targetRow button:focus-visible{outline-offset:3px}
+</style>
+</head>
+<body data-view="A">
+<header>
+<div class="brand"><svg viewBox="0 0 36 30"><path d="M0 25 10 5h7L7 25zm10 0L20 5h7L17 25zm10 0L30 5h6L26 25z"/></svg>FLUX</div>
+<div id="tools">
+<div class="rule"></div>
+<button id="upload" title="選択中のシーンに動画を読み込む（V）" aria-label="動画を読み込む"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>動画を追加</span><kbd>V</kbd></button>
+<input type="file" id="files" accept="video/*,.mp4,.mov,.webm,.m4v" multiple hidden>
+<button id="layersButton" popovertarget="layers" aria-label="映像を重ねる" title="映像を重ねる（O）"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>重ねる</span><b id="layerCount" hidden></b><kbd>O</kbd></button>
+<button id="edit" title="テキストを編集（E）" aria-label="テキストを編集"><svg viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16m-4 0h8"/></svg><span>テキスト</span><kbd>E</kbd></button>
+<button id="visibility" aria-label="テキストの表示切り替え" aria-pressed="false" title="テキストの表示・非表示（X）" disabled><svg viewBox="0 0 24 24"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="strike" d="M3 3L21 21"/></svg><kbd>X</kbd></button>
+</div>
+<div class="right">
+<div class="tempo"><div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span id="bpm">120</span><span class="unit">BPM</span></div>
+<button id="tap" title="曲のテンポに合わせて繰り返し押す">Tap <kbd>T</kbd></button>
+<div class="rule"></div>
+<button id="help" title="キーボード操作（?）" aria-label="キーボード操作"><svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m-12.9 3h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8 15h8"/></svg><kbd>?</kbd></button>
+<div id="displayTools">
+<button id="display" aria-label="出力タブにアタッチ" title="出力タブにアタッチ（N）"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M12 17v4m-5 0h10M10 8h6v5m0-5-6 5"/></svg><span>出力先</span><kbd>N</kbd></button>
+<button id="endDisplay" hidden title="出力タブとの接続を解除（Shift + N）" aria-label="出力タブとの接続を解除"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<span id="outputMode" role="status" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span></span></span>
+</div>
+</header>
+<main>
+<div id="stage">
+<canvas id="screen" aria-label="映像プレビュー"></canvas>
+<div class="clipInfo" hidden><strong id="clipName"></strong><span>無音ループ</span>
+<button id="fit" title="動画全体を表示 / 画面を埋める（C）">全体表示</button>
+<button id="removeClip" title="動画を外して元の映像に戻す（Delete）" aria-label="動画を外す"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<div id="notice" role="status" hidden></div>
+<div class="live" id="live">LIVE</div>
+<button id="pause" title="一時停止 / 再生（P）" aria-label="一時停止"><svg viewBox="0 0 16 16"><path id="playicon" d="M3 2H6.5V14H3ZM9.5 2H13V14H9.5Z"/></svg></button>
+</div>
+<div id="mixer" role="group" aria-label="デッキの選択と映像のミックス">
+<button class="deck" id="deckA" data-deck="0" aria-pressed="true" title="Q でデッキAを編集・動画をここにドロップ">
+<canvas width="240" height="130"></canvas><span class="deckLabel"><span><kbd>Q</kbd> DECK A</span><strong>Drift</strong></span><output>100%</output>
+</button>
+<div class="mixTools">
+<div class="cuts">
+<button id="cutA" title="Aだけを出力（J）"><kbd>J</kbd> A</button>
+<button id="center" title="両方を同じ割合で出力（K）"><kbd>K</kbd> 50 / 50</button>
+<button id="cutB" title="Bだけを出力（L）"><kbd>L</kbd> B</button>
+<button id="fade" title="2拍で反対側にフェード（M）"><kbd>M</kbd> 自動</button>
+</div>
+<div class="track">
+<button id="less" title="Aを強くする（←）" aria-label="Aを強くする">←</button>
+<input id="mix" type="range" min="0" max="100" step="0.1" value="0" aria-label="クロスフェーダー、左がA、右がB">
+<button id="more" title="Bを強くする（→）" aria-label="Bを強くする">→</button>
+</div>
+</div>
+<button class="deck" id="deckB" data-deck="1" aria-pressed="false" title="W でデッキBを編集・動画をここにドロップ">
+<canvas width="240" height="130"></canvas><span class="deckLabel"><span><kbd>W</kbd> DECK B</span><strong>Tunnel</strong></span><output>0%</output>
+</button>
+</div>
+<div id="controls">
+<section>
+<h2 class="sectionName"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span id="sceneHeading">DECK A / SCENES</span> <span class="hint">数字キーで切り替え</span></h2>
+<div id="scenes"></div>
+</section>
+<section>
+<h2 class="sectionName"><svg viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>EFFECTS <span class="hint">押している間だけ有効</span></h2>
+<div id="effects"></div>
+</section>
+</div>
+</main>
+<footer>
+<div class="status"><span id="res"></span><i></i><span id="fps">— FPS</span></div>
+<nav id="layouts" aria-label="レイアウト切り替え"><button id="prev" aria-label="前のレイアウト" title="Shift + ←"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><span id="layout"></span><button id="next" aria-label="次のレイアウト" title="Shift + →"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+<span class="status" id="now"></span>
+</footer>
+<aside id="layers" popover aria-label="映像を重ねる">
+<h2>映像を重ねる <button id="closeLayers" popovertarget="layers" popovertargetaction="hide" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
+<p>Shift ＋ 数字でオン・オフ。複数選べます。</p>
+<div id="layerList"></div>
+<button id="resetLayers">すべてオフ <kbd>0</kbd></button>
+</aside>
+<dialog id="editor" aria-labelledby="editTitle">
+<h2 id="editTitle">テキスト <button class="cross" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
+<canvas id="sample" width="860" height="360" aria-label="テキストのプレビュー"></canvas>
+<textarea id="copy" aria-label="重ねるテキスト" maxlength="300" rows="2" autofocus placeholder="映像に重ねるテキストを入力"></textarea>
+<div class="fine">Enter で表示　 Shift + Enter で改行　 Esc でキャンセル</div>
+<div class="choices">
+<label>位置<select id="position"><option value="0.2">上</option><option value="0.5" selected>中央</option><option value="0.8">下</option></select></label>
+<label>サイズ<select id="size"><option value="0.075">小</option><option value="0.15" selected>中</option><option value="0.26">大</option></select></label>
+<label>文字色<input type="color" value="#ffffff" id="ink"></label>
+</div>
+<div class="choices typeOptions">
+<label>フォント<select id="font">
+<option value="bold">ゴシック・太字</option><option value="sans">ゴシック</option>
+<option value="serif">明朝</option><option value="round">丸ゴシック</option>
+<option value="mono">等幅</option><option value="impact">Impact</option>
+<option value="custom">フォント名を指定…</option>
+</select></label>
+<label><span>不透明度 <output class="value" id="opacityValue" for="opacity">100%</output></span><input id="opacity" type="range" min="0" max="100" value="100"></label>
+</div>
+<input id="fontName" type="text" aria-label="端末のフォント名" placeholder="端末にあるフォント名（例：Futura）" maxlength="100" hidden>
+<div class="dialogActions"><button id="removeText">消去</button><button id="cancelText">キャンセル</button><button id="applyText">表示する ↵</button></div>
+</dialog>
+<dialog id="routing" aria-labelledby="routingTitle">
+<h2 id="routingTitle">出力タブにアタッチ<button id="dismissRoute" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
+<p>出力タブに表示されたIDを選んでください。</p>
+<div id="targets"></div>
+<div id="emptyTargets">接続できる出力タブを探しています…</div>
+<a id="newOutput" href="./flux-output.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 新しい出力タブを開く</a>
+<p>同じブラウザで <b>flux-output.html</b> を直接開いても接続できます。全画面にするには、出力タブで <kbd>Enter</kbd> を押すか、接続後の映像をクリックします。</p>
+</dialog>
+<dialog id="guide">
+<h2>キーボード操作 <button id="close" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
+<dl>
+<div><dt>出力タブを選んでアタッチ</dt><dd><kbd>N</kbd></dd></div>
+<div><dt>出力タブを全画面にする</dt><dd>映像をクリック / <kbd>Enter</kbd></dd></div>
+<div><dt>出力タブとの接続を解除</dt><dd><kbd>Shift</kbd> + <kbd>N</kbd></dd></div>
+<div><dt>編集するデッキを選択</dt><dd><kbd>Q</kbd> A　<kbd>W</kbd> B</dd></div>
+<div><dt>選んだデッキの映像を変更</dt><dd><kbd>1</kbd> 〜 <kbd>6</kbd></dd></div>
+<div><dt>混ぜる割合を調整（長押しで連続）</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+<div><dt>A のみ・半々・B のみ</dt><dd><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></dd></div>
+<div><dt>2拍かけて反対側に切り替え</dt><dd><kbd>M</kbd></dd></div>
+<div><dt>重ねる映像と強さを設定</dt><dd><kbd>O</kbd></dd></div>
+<div><dt>内蔵映像を個別に重ねる・外す</dt><dd><kbd>Shift</kbd> + <kbd>1</kbd> 〜 <kbd>6</kbd></dd></div>
+<div><dt>重ねた映像をすべて外す</dt><dd><kbd>0</kbd></dd></div>
+<div><dt>選択中の番号に動画を読み込む</dt><dd><kbd>V</kbd></dd></div>
+<div><dt>動画全体を表示・画面を埋める</dt><dd><kbd>C</kbd></dd></div>
+<div><dt>動画を外して元の映像に戻す</dt><dd><kbd>Delete</kbd></dd></div>
+<div><dt>テキストを編集・表示切り替え</dt><dd><kbd>E</kbd> <kbd>X</kbd></dd></div>
+
+<div><dt>ミラー・色ずれ・万華鏡・色反転</dt><dd><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd></dd></div>
+<div><dt>拍に合わせて映像を拡大</dt><dd><kbd>Space</kbd></dd></div>
+<div><dt>曲に合わせて連打してテンポを設定</dt><dd><kbd>T</kbd></dd></div>
+<div><dt>テンポを1 BPMずつ調整</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+<div><dt>一時停止・再生</dt><dd><kbd>P</kbd></dd></div>
+<div><dt>出力タブの全画面・ヘルプを閉じる</dt><dd><kbd>Esc</kbd></dd></div>
+<div><dt>操作パネルの配置を切り替える</dt><dd><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></dd></div>
+<div><dt>このガイドを開く・閉じる</dt><dd><kbd>?</kbd></dd></div>
+</dl>
+<p>デッキかシーンに動画をドロップできます。各デッキに6本ずつ登録できます。複数選択時は指定の番号から順に空き枠に割り当てます。動画は無音でループします。再読み込みで動画と文字はリセットされます。</p>
+<p>A・S・D・F・Space は押している間だけ有効です。重ねた映像はシーンを切り替えても残ります。複数の同時押しもできます。音楽は別のアプリで再生し、Tを数回叩いて合わせてください。</p>
+</dialog>
+<!-- FLUX_SCRIPT -->
+</body></html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLUX — OUTPUT</title>
+<style>
+*{box-sizing:border-box}
+html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:black;color:#f5f5f7}
+body{font:14px -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}
+canvas{display:block;object-fit:contain}
+main{position:fixed;inset:0;display:grid;place-items:center;background:#101012}
+section{text-align:center;width:min(480px,96vw);padding:16px}
+.brand{display:inline-flex;align-items:center;gap:8px;font:italic 950 23px 'Helvetica Neue',Arial,sans-serif;letter-spacing:-1.3px}
+svg{width:32px;fill:#ff6939}
+h1{margin:44px 0 10px;font:600 13px Menlo,monospace;letter-spacing:3px;color:#b6b6be}
+strong{display:block;font:600 clamp(52px,11vw,92px)/1.15 Menlo,monospace;letter-spacing:.09em;padding-left:.09em}
+#state{font-size:14px;color:#79ddee;margin:18px 0 30px}
+#state:before{content:"";width:7px;height:7px;display:inline-block;vertical-align:2px;border-radius:50%;margin-right:8px;background:currentColor}
+p{line-height:2;color:#b9b9c2}
+kbd{display:inline-block;background:#29292e;border:1px solid #44444b;padding:0 6px;margin:0 4px;line-height:19px;border-radius:4px;color:#fdfdff}
+button{border:1px solid #424248;background:#212125;padding:10px 15px;color:white;border-radius:8px;font:inherit;cursor:pointer;margin:12px auto}
+button:hover{background:#303036}
+small{display:block;color:#90909b;margin:12px auto}
+body.live main,:fullscreen main{display:none}
+body.live canvas{cursor:pointer}
+:fullscreen,:fullscreen canvas{cursor:none}
+</style>
+</head>
+<body>
+<canvas aria-label="FLUX 映像出力"></canvas>
+<main>
+<section>
+<div class="brand"><svg viewBox="0 0 36 30"><path d="M0 25 10 5h7L7 25zm10 0L20 5h7L17 25zm10 0L30 5h6L26 25z"/></svg>FLUX</div>
+<h1>OUTPUT</h1>
+<strong id="code"></strong>
+<div id="state" role="status">アタッチ待ち</div>
+<p>操作タブで <kbd>N</kbd> を押し、上のIDを選んでください。<br>同じブラウザの同じプロファイルで接続できます。</p>
+<button id="full">全画面で待機 <kbd>Enter</kbd></button>
+<small>全画面で待機中は黒い画面になります。Esc で戻れます。<br>接続後は映像をクリックしても全画面にできます。</small>
+</section>
+</main>
+<!-- FLUX_SCRIPT -->
+</body>
+</html>
